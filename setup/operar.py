@@ -12,7 +12,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from _comum import aviso, cfg, erro, load_config, ok, supabase_rest, titulo  # noqa: E402
+from _comum import aviso, banco_pronto, erro, load_config, ok, titulo  # noqa: E402
+from _comum import banco_rest as supabase_rest  # noqa: E402 - na Parte 1 a mesma chamada vai para o arquivo local
 
 
 def _total(config, tabela, filtro):
@@ -54,8 +55,8 @@ def main(argv=None):
     p.add_argument("cmd", choices=("status", "pausar", "retomar"))
     args = p.parse_args(argv)
     config = load_config()
-    if not cfg(config, "supabase", "url") or not cfg(config, "supabase", "service_role_key"):
-        erro("Faltam as credenciais do Supabase. Faça a Etapa 2 primeiro.")
+    if not banco_pronto(config):
+        erro("O agente ainda não foi configurado. Veja o próximo passo com: python3 setup/estado.py status")
         return 1
     if args.cmd == "status":
         return cmd_status(config)

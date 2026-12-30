@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Etapa 2: banco de dados e usuário dono.
+"""Etapas 4 e 5: banco de dados e usuário dono.
 
 Subcomandos:
   credenciais   guarda URL, chave service_role e chave anon do seu Supabase em config/config.json

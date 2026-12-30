@@ -18,6 +18,8 @@ DEFAULT_MODELS = {
     "anthropic": "claude-haiku-4-5",
 }
 PROVIDERS = tuple(DEFAULT_MODELS)
+# Onde ficam os dados: "local" = arquivo neste computador (Parte 1); "supabase" = projeto do aluno (Parte 2, padrão).
+BANCO_MODOS = ("local", "supabase")
 
 # Dono assumiu a conversa pelo celular: o agente cala por este tempo (igual ao botão "Assumir" do painel).
 TAKEOVER_HOURS = 24
@@ -41,6 +43,7 @@ class ConfigError(Exception):
 
 @dataclass
 class MotorConfig:
+    banco_modo: str = "supabase"
     supabase_url: str = ""
     service_role_key: str = ""
     evolution_url: str = "http://localhost:8080"
@@ -64,17 +67,24 @@ class MotorConfig:
         return self.ai_model or DEFAULT_MODELS.get(self.ai_provider, "")
 
     @property
+    def banco_local(self) -> bool:
+        return self.banco_modo == "local"
+
+    @property
     def gcal_enabled(self) -> bool:
         return bool(self.gcal_url and self.gcal_secret)
 
     def problems(self, need_evolution: bool = True) -> list[str]:
         """Lista o que falta para o motor rodar de verdade (texto para o aluno)."""
         out = []
-        if not self.supabase_url.startswith("http"):
-            out.append("supabase.url vazio ou inválido")
-        if not self.service_role_key:
-            out.append("supabase.service_role_key vazio")
-        if need_evolution:   # `simulate` roda sem Evolution
+        if self.banco_modo not in BANCO_MODOS:
+            out.append(f"banco.modo deve ser um de: {', '.join(BANCO_MODOS)}")
+        if not self.banco_local:
+            if not self.supabase_url.startswith("http"):
+                out.append("supabase.url vazio ou inválido")
+            if not self.service_role_key:
+                out.append("supabase.service_role_key vazio")
+        if need_evolution:   # `simulate` e `conversa` rodam sem Evolution
             if not self.evolution_url.startswith("http"):
                 out.append("evolution.url vazio ou inválido")
             if not self.evolution_key:
@@ -103,12 +113,14 @@ def load_config(path: str | os.PathLike | None = None) -> MotorConfig:
 
 
 def from_dict(raw: dict) -> MotorConfig:
+    banco = raw.get("banco") or {}
     sup = raw.get("supabase") or {}
     evo = raw.get("evolution") or {}
     ai = raw.get("ai") or {}
     gcal = raw.get("google_calendar") or {}
     motor = raw.get("motor") or {}
     cfg = MotorConfig(
+        banco_modo=(str(banco.get("modo", "")).strip().lower() or "supabase"),
         supabase_url=str(sup.get("url", "")).strip().rstrip("/"),
         service_role_key=str(sup.get("service_role_key", "")).strip(),
         evolution_url=(str(evo.get("url", "")).strip() or "http://localhost:8080").rstrip("/"),

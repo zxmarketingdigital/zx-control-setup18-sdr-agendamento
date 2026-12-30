@@ -1288,8 +1288,9 @@ grant execute on function public.available_slots(timestamptz, timestamptz, uuid)
 grant execute on function public.book_slot(uuid, timestamptz, text, uuid, text) to authenticated, service_role;
 grant execute on function public.reschedule_slot(uuid, timestamptz, uuid) to authenticated, service_role;
 grant execute on function public.dashboard_stats(timestamptz, timestamptz, uuid) to authenticated, service_role;
--- resultado da call pelo painel (a própria função exige is_panel_user):
-grant execute on function public.set_appointment_status(uuid, text, numeric) to authenticated;
+-- resultado da call pelo painel (a própria função exige is_panel_user). O service_role entra só para o instalador
+-- enxergar a função ao conferir o banco: projetos Supabase novos não dão mais esse acesso sozinhos.
+grant execute on function public.set_appointment_status(uuid, text, numeric) to authenticated, service_role;
 -- única porta da página pública:
 grant execute on function public.public_slots(text, timestamptz, timestamptz) to anon, authenticated, service_role;
 grant execute on function public.public_book(text, text, text, text, timestamptz, text) to anon, authenticated, service_role;

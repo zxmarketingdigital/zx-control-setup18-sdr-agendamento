@@ -7,7 +7,7 @@ effort: medium
 
 # /sdr-agendamento — Operar o Agente SDR
 
-Use depois que a instalação (`/sdr-instalar`) terminou. Comece sempre pelo estado:
+Use depois que a instalação (`/sdr-instalar`) terminou, ou depois da Parte 1. Comece sempre pelo estado:
 
 ```bash
 python3 setup/estado.py status
@@ -16,11 +16,18 @@ python3 setup/operar.py status
 
 Em Windows, troque `python3` por `python`.
 
+**Parte 1 ou Parte 2?** Se o `estado.py status` mostrar a Etapa 4 (Supabase) pendente, o agente ainda usa os dados deste computador: não existe painel, página pública nem produção, e ele só responde os números de teste. Nesse caso, onde esta skill disser "painel", use:
+
+- Mudar nome, oferta, horários, closers, perguntas ou base de conhecimento: edite `data/entrevista.json` e rode `python3 setup/rapido.py agente`.
+- WhatsApp caiu: `python3 setup/rapido.py whatsapp` (gera outro QR code).
+- Conversar com o agente sem WhatsApp: `python3 -m motor conversa`.
+- Quer painel, página pública ou atender leads de verdade: conduza a Parte 2 com `/sdr-instalar`.
+
 O Claude Code roda os comandos sem terminal interativo. Se um script precisar de senha ou chave, ele aborta pedindo a variável de ambiente (por exemplo `SDR_OWNER_PASSWORD`, `SDR_AI_API_KEY`) ou o bloco `"entrada"` de `config/config.json` (arquivo local, fora do Git). Peça ao aluno para rodar o comando num terminal próprio, fora do chat, ou colocar o valor nesse arquivo; nunca peça a chave no chat.
 
 ## Como o agente funciona
 
-O lead chama no WhatsApp. O motor (que roda no computador do aluno) recebe pela Evolution API, a IA conversa com o tom e a base de conhecimento configurados, qualifica com as perguntas do nicho, trata objeções, oferece horários livres dos closers e agenda. Tudo fica no Supabase do aluno e aparece no painel.
+O lead chama no WhatsApp. O motor (que roda no computador do aluno) recebe pela Evolution API, a IA conversa com o tom e a base de conhecimento configurados, qualifica com as perguntas do nicho, trata objeções, oferece horários livres dos closers e agenda. Na Parte 2 tudo fica no Supabase do aluno e aparece no painel; na Parte 1 fica num arquivo do computador dele.
 
 - Quem conversa nunca recebe preço, promessa ou dado que não esteja na base de conhecimento.
 - Pedido de "PARAR" encerra a conversa e o lead não recebe mais nada.
@@ -44,7 +51,7 @@ O lead chama no WhatsApp. O motor (que roda no computador do aluno) recebe pela 
 | Ver o log do motor | `python3 setup/servico.py logs` |
 | Reiniciar o motor | `python3 setup/servico.py restart` |
 | Voltar ao modo teste | `python3 setup/liberar_producao.py --voltar-ao-teste` |
-| Testar uma conversa sem enviar WhatsApp | `python3 -m motor simulate --phone +5511999990000 --text "oi"` |
+| Testar uma conversa sem enviar WhatsApp | `python3 -m motor conversa` (ou uma mensagem só: `--text "oi"`) |
 
 ## WhatsApp caiu ou quer trocar o número
 
@@ -61,7 +68,7 @@ Alternativa pelo instalador, se o painel não estiver acessível: `python3 setup
 
 Siga esta ordem e pare quando achar a causa:
 
-1. `python3 -m motor check` mostra qual peça não responde (Supabase, Evolution ou IA).
+1. `python3 -m motor check` mostra qual peça não responde (banco, Evolution ou IA).
 2. `python3 setup/servico.py status` e `python3 setup/servico.py logs` mostram se o motor está rodando e o último erro.
 3. O agente não responde um lead: confira se ele está em modo teste (só os números de teste recebem) com `python3 setup/operar.py status`, se está pausado, e se o lead pediu PARAR.
 4. Mensagem do dono ou do painel não saiu: no painel, a fila de envio mostra o erro; no painel, tela WhatsApp, confira se a instância está conectada e reconecte se precisar.

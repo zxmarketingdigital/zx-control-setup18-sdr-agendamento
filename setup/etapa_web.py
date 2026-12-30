@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Etapa 3: painel e página pública de agendamento no Cloudflare Pages.
+"""Etapa 5: painel e página pública de agendamento no Cloudflare Pages.
 
 Subcomandos:
   config     escreve web/config.js (URL e chave anon; nunca a service_role)
@@ -168,7 +168,7 @@ def cmd_deploy(args):
     print("  Painel do Supabase > Authentication > URL Configuration:")
     print("    - Site URL: %s" % url)
     print("    - Redirect URLs: %s/**" % url)
-    print("  Depois entre no painel com o e-mail e a senha do dono (Etapa 2).")
+    print("  Depois entre no painel com o e-mail e a senha do dono.")
     return 0
 
 
