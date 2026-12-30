@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Etapa 6: teste guiado. Confere cada peça do agente antes de você liberar a produção.
+"""Etapa 7: teste guiado. Confere cada peça do agente antes de você liberar a produção.
 
 Passos:
   1. modo-teste   o agente está em modo teste e pausado = não (só os números de teste recebem resposta)
@@ -11,7 +11,7 @@ Passos:
 Uso:
   python3 setup/teste_guiado.py [--passos modo-teste,motor,...] [--whatsapp] [--sem-pagina-publica] [--dry-run]
 A marca "teste_ok" só é gravada quando TODOS os passos do teste (modo-teste, motor, simulacao, horarios e, se
-pedido, whatsapp) rodaram nesta execução e passaram. Execução parcial (--passos) não libera a Etapa 7.
+pedido, whatsapp) rodaram nesta execução e passaram. Execução parcial (--passos) não libera a Etapa 8.
 """
 import argparse
 import sys
@@ -28,7 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _comum  # noqa: E402
 from _comum import (  # noqa: E402
     REPO_ROOT, _timeout_env, aviso, ask, cfg, erro, http_json, info, load_config, ok, python_cmd, q, rodar,
-    salvar_estado, supabase_rest, telefone_valido, titulo, normalizar_telefone,
+    recusar_no_local, salvar_estado, supabase_rest, telefone_valido, titulo, normalizar_telefone,
 )
 
 # Tempo de espera pela resposta real do WhatsApp (segundos). Override: ZX_SDR_TEST_WAIT.
@@ -47,7 +47,7 @@ def _linha(texto):
 def passo_modo_teste(config, ctx):
     st, corpo = supabase_rest(config, "GET", "/agent_config?select=test_only,paused,test_phones,company,agent_name&id=eq.1")
     if st != 200 or not corpo:
-        erro("Não consegui ler agent_config (HTTP %s). A Etapa 2 e a configuração (etapa_config.py banco) estão feitas?" % st)
+        erro("Não consegui ler agent_config (HTTP %s). A Etapa 4 (Supabase) está feita?" % st)
         return False
     ac = corpo[0]
     if not ac.get("company"):
@@ -225,7 +225,7 @@ def passo_whatsapp(config, ctx):
     instancia = cfg(config, "evolution", "instance", default="a instância do WhatsApp")
     titulo("Teste real no WhatsApp")
     print("  Do número %s, mande a mensagem 'oi' para o WhatsApp conectado em '%s'." % (telefone, instancia))
-    print("  O motor precisa estar rodando (Etapa 5 ou: python3 -m motor run em outro terminal).")
+    print("  O motor precisa estar rodando (Etapa 6 ou: python3 -m motor run em outro terminal).")
     # Só vale mensagem recebida DEPOIS daqui (a simulação e conversas antigas não contam).
     inicio, _fonte = inicio_pelo_banco(config)
     limite = time.monotonic() + ESPERA_WHATSAPP
@@ -271,8 +271,10 @@ def main(argv=None):
         return 0
 
     config = load_config()
+    if recusar_no_local(config, "O teste guiado"):
+        return 1
     if not cfg(config, "supabase", "url") or not cfg(config, "supabase", "service_role_key"):
-        erro("Faltam as credenciais do Supabase. Faça a Etapa 2 primeiro.")
+        erro("Faltam as credenciais do Supabase. Faça a Etapa 4 primeiro.")
         return 1
     ctx = {"telefone_simulacao": args.telefone, "sem_pagina_publica": args.sem_pagina_publica}
     titulo("Teste guiado")

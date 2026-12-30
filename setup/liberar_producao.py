@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Etapa 7: tira o agente do modo teste para ele atender qualquer lead que chamar no WhatsApp.
+"""Etapa 8: tira o agente do modo teste para ele atender qualquer lead que chamar no WhatsApp.
 
 Antes de liberar, confere:
   - o teste guiado foi aprovado (marca teste_ok);
@@ -20,7 +20,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from _comum import (  # noqa: E402
-    aviso, cfg, confirmar, erro, info, load_config, load_estado, ok, salvar_estado, supabase_rest, titulo,
+    aviso, cfg, confirmar, erro, info, load_config, load_estado, ok, recusar_no_local, salvar_estado, supabase_rest, titulo,
 )
 
 _PREENCHER = re.compile(r"\[PREENCHER\]")
@@ -54,8 +54,10 @@ def main(argv=None):
     args = p.parse_args(argv)
 
     config = load_config()
+    if recusar_no_local(config, "Liberar a produção"):
+        return 1
     if not cfg(config, "supabase", "url") or not cfg(config, "supabase", "service_role_key"):
-        erro("Faltam as credenciais do Supabase. Faça a Etapa 2 primeiro.")
+        erro("Faltam as credenciais do Supabase. Faça a Etapa 4 primeiro.")
         return 1
 
     if args.voltar_ao_teste:
@@ -96,7 +98,7 @@ def main(argv=None):
             erro(x)
         return 1
     if not load_estado().get("servico_instalado"):
-        aviso("O motor ainda não roda como serviço (Etapa 5). Sem ele o agente só responde enquanto você deixar o motor aberto.")
+        aviso("O motor ainda não roda como serviço (Etapa 6). Sem ele o agente só responde enquanto você deixar o motor aberto.")
 
     titulo("Liberar produção")
     print("  Depois disto, %s (%s) responde QUALQUER pessoa que chamar no WhatsApp conectado." % (ac.get("agent_name"), ac.get("company")))

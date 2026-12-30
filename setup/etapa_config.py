@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Configuração do agente a partir da entrevista (Etapas 1, 2, 3 e 4).
+"""Configuração do agente a partir da entrevista (Etapas 1 a 5).
 
 Subcomandos:
   modelo      grava data/entrevista.json de exemplo (ou imprime com --imprimir)
   validar     confere data/entrevista.json e mostra o resumo
-  banco       grava agent_config, schedule_settings, closers e availability_rules no Supabase
+  banco       grava agent_config, schedule_settings, closers e availability_rules no banco (local ou Supabase)
   web-js      escreve web/config.js (URL + chave anon; nunca a service_role)
   evolution   conecta a Evolution API e grava o bloco "evolution" do config/config.json
   ia          grava o provedor e a chave de IA no config/config.json
@@ -32,8 +32,9 @@ from _comum import (  # noqa: E402
     checar_papeis,
     DATA_DIR, ENTREVISTA_PATH, WEB_CONFIG_JS, _timeout_env, aviso, ask, atualizar_config, cfg, confirmar,
     entrada_externa, erro, gravar_atomico, gravar_json, http_json, info, load_config, ler_json, mascarar, normalizar_telefone,
-    ok, q, sair, salvar_estado, segredo, slugificar, supabase_rest, telefone_valido, titulo,
+    ok, q, sair, salvar_estado, segredo, slugificar, telefone_valido, titulo,
 )
+from _comum import banco_rest as supabase_rest  # noqa: E402 - na Parte 1 a mesma chamada vai para o arquivo local
 
 # Espera pelo QR code ser lido (segundos). Override: ZX_SDR_QR_WAIT.
 QR_WAIT = _timeout_env("ZX_SDR_QR_WAIT", 120)
@@ -631,9 +632,15 @@ def cmd_validar(args):
 def _invalidar_teste(o_que):
     """Mudou o que o teste guiado exercitou (banco, WhatsApp ou IA): a marca teste_ok deixa de valer."""
     try:
+        tinha_teste = bool((_comum.load_estado() or {}).get("teste_ok"))
+    except Exception:  # noqa: BLE001 - estado ilegível: na dúvida, avisa
+        tinha_teste = True
+    try:
         salvar_estado({"teste_ok": False})
     except OSError as exc:
         aviso("Não consegui limpar a marca do teste guiado (%s). Rode: python3 setup/estado.py limpar teste_ok" % exc)
+    if not tinha_teste:
+        return   # ainda não havia teste aprovado (primeira instalação): o aviso só confundiria
     aviso("%s mudou depois do último teste. O teste guiado precisa rodar de novo antes de liberar a produção: "
           "python3 setup/teste_guiado.py" % o_que)
 
@@ -663,7 +670,7 @@ def cmd_banco(args):
     config = load_config()
     st, corpo = supabase_rest(config, "GET", "/agent_config?select=id,company&limit=1")
     if st != 200:
-        erro("Não consegui ler agent_config (HTTP %s). A Etapa 2 (banco) está concluída? Detalhe: %s" % (st, str(corpo)[:200]))
+        erro("Não consegui ler agent_config (HTTP %s). O banco está pronto? Veja: python3 setup/estado.py status. Detalhe: %s" % (st, str(corpo)[:200]))
         return 1
     ja_configurado = bool(corpo and corpo[0].get("company"))
     if ja_configurado and not args.sobrescrever:
@@ -704,10 +711,12 @@ def cmd_web_js(args):
         ok("%s gravado em modo demonstração (sem Supabase)." % WEB_CONFIG_JS)
         return 0
     config = load_config()
+    if _comum.recusar_no_local(config, "O painel"):
+        return 1
     url = cfg(config, "supabase", "url", default="")
     anon = cfg(config, "supabase", "anon_key", default="")
     if not url or not anon:
-        erro("Faltam supabase.url e supabase.anon_key em config/config.json. Rode a Etapa 2 (etapa_banco.py).")
+        erro("Faltam supabase.url e supabase.anon_key em config/config.json. Rode a Etapa 4: python3 setup/parte2.py chaves")
         return 1
     if anon == cfg(config, "supabase", "service_role_key"):
         erro("A chave anon é igual à service_role. Use a chave 'anon public' do Supabase (Project Settings > API).")
@@ -789,6 +798,13 @@ def _url_mudou(nova, gravada):
     return _norm_url(nova) != _norm_url(gravada)
 
 
+def _info_reconexao(config):
+    if _comum.banco_local(config):
+        info("Se o WhatsApp cair depois, rode este comando de novo para ler outro QR code.")
+    else:
+        info("Se o WhatsApp cair depois, reconecte pelo painel: menu WhatsApp.")
+
+
 def cmd_evolution(args):
     config = load_config()
     atual = config.get("evolution") or {}
@@ -838,7 +854,7 @@ def cmd_evolution(args):
     if estado == "open":
         _apagar_qr()
         ok("WhatsApp conectado na instância '%s'" % instancia)
-        info("Se o WhatsApp cair depois, reconecte pelo painel: menu WhatsApp.")
+        _info_reconexao(config)
         return 0
 
     titulo("Conectar o WhatsApp")
@@ -864,7 +880,7 @@ def cmd_evolution(args):
         if estado == "open":
             _apagar_qr()
             ok("WhatsApp conectado")
-            info("Se o WhatsApp cair depois, reconecte pelo painel: menu WhatsApp.")
+            _info_reconexao(config)
             return 0
     erro("O WhatsApp ainda não conectou depois de %ds. Leia o QR code e rode este comando de novo." % QR_WAIT)
     return 1
@@ -872,7 +888,7 @@ def cmd_evolution(args):
 
 def _provedor_padrao(config):
     """Sem --provider: o provedor que já está valendo (banco, depois config.json); a entrevista só na 1ª configuração."""
-    if cfg(config, "supabase", "url") and cfg(config, "supabase", "service_role_key"):
+    if _comum.banco_pronto(config):
         st, lido = supabase_rest(config, "GET", "/agent_config?select=ai_provider&id=eq.1&limit=1")
         if st == 200 and isinstance(lido, list) and lido and lido[0].get("ai_provider") in PROVIDERS:
             return lido[0]["ai_provider"]
@@ -939,7 +955,7 @@ def cmd_ia(args):
     # Com o par novo já no config, o PATCH do banco nunca deixa o motor com provedor novo + chave antiga. Se o PATCH falhar,
     # o config anterior é restaurado byte a byte. Resta uma janela de milissegundos (config novo + banco ainda antigo)
     # em que o motor usaria a chave nova no provedor antigo: risco aceito (r19).
-    com_banco = bool(cfg(config, "supabase", "url") and cfg(config, "supabase", "service_role_key"))
+    com_banco = _comum.banco_pronto(config)
     anterior_banco = None
     if _comum._arquivo_invalido(_comum.CONFIG_PATH):
         erro("O arquivo %s está com JSON inválido (vírgula sobrando ou aspas faltando?). Não mexi no banco nem no config: "
@@ -1012,9 +1028,9 @@ def cmd_ia(args):
         return 1
     ok("IA configurada: %s (chave %s)" % (provider, mascarar(chave)))
     if not com_banco:
-        aviso("O banco ainda não foi atualizado: o Supabase não está configurado em config/config.json (Etapa 2). Quando "
+        aviso("O banco ainda não foi atualizado: o Supabase não está configurado em config/config.json (Etapa 4). Quando "
               "estiver, rode de novo: python3 setup/etapa_config.py ia --provider %s" % provider)
-    info("Para testar a chave: python3 -m motor check")
+    info("Para testar a chave: python3 -m motor %s" % ("conversa" if _comum.banco_local(config) else "check"))
     return 0
 
 

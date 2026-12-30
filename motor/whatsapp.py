@@ -13,6 +13,7 @@ import binascii
 import re
 from datetime import timedelta
 
+from .db_local import LocalDatabase
 from .evolution import EvolutionError
 from .util import digits, iso, parse_ts
 
@@ -279,7 +280,7 @@ def _tick(ctx, row: dict, now) -> None:
 
 def tick(ctx, now) -> None:
     """Um passo do motor sobre a conexão do WhatsApp. Chamado no início de cada ciclo."""
-    if _simulated(ctx):
+    if _simulated(ctx) or isinstance(ctx.db, LocalDatabase):   # Parte 1: sem painel, não há pedido a executar
         return
     row = _read_row(ctx)
     if row is None:

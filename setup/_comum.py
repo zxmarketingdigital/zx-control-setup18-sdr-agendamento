@@ -417,11 +417,44 @@ def supabase_rest(config, metodo, caminho, corpo=None, extra_headers=None, timeo
     base = str(cfg(config, "supabase", "url", default="")).rstrip("/")
     chave = cfg(config, "supabase", "service_role_key", default="")
     if not base or not chave:
-        return 0, "Supabase não configurado em config/config.json (rode a Etapa 2)."
+        return 0, "Supabase não configurado em config/config.json (Parte 2, Etapa 4)."
     headers = {"apikey": chave, "Authorization": "Bearer " + chave, "Prefer": "return=representation"}
     if extra_headers:
         headers.update(extra_headers)
     return http_json(metodo, base + "/rest/v1" + caminho, headers=headers, corpo=corpo, timeout=timeout)
+
+
+def banco_local(config):
+    """True na Parte 1: os dados do agente ficam em data/sdr-local.db, sem Supabase."""
+    return str(cfg(config, "banco", "modo", default="")).strip().lower() == "local"
+
+
+def banco_pronto(config):
+    """Há um banco para ler e gravar: o arquivo local da Parte 1 ou as credenciais do Supabase."""
+    return banco_local(config) or bool(cfg(config, "supabase", "url") and cfg(config, "supabase", "service_role_key"))
+
+
+def abrir_banco_local():
+    """Banco da Parte 1 (a mesma classe que o motor usa)."""
+    if str(REPO_ROOT) not in sys.path:
+        sys.path.insert(0, str(REPO_ROOT))
+    from motor.db_local import ARQUIVO, LocalDatabase
+    return LocalDatabase(DATA_DIR / ARQUIVO)
+
+
+def banco_rest(config, metodo, caminho, corpo=None, extra_headers=None, timeout=None):
+    """Como supabase_rest, mas na Parte 1 lê e grava no arquivo local."""
+    if banco_local(config):
+        return abrir_banco_local().rest(metodo, caminho, corpo, extra_headers)
+    return supabase_rest(config, metodo, caminho, corpo, extra_headers=extra_headers, timeout=timeout)
+
+
+def recusar_no_local(config, o_que):
+    """Mensagem para o que só existe na Parte 2. Devolve True se a instalação ainda está na Parte 1."""
+    if not banco_local(config):
+        return False
+    erro("%s faz parte da Parte 2, que usa o Supabase. Comece por: python3 setup/parte2.py chaves" % o_que)
+    return True
 
 
 def papel_da_chave(chave):
@@ -588,15 +621,18 @@ def rodar(comando, timeout=None, env=None, cwd=None, entrada=None):
 
 # ---------------------------------------------------------------- etapas
 
+# Parte 1: o agente funcionando com os dados neste computador. Parte 2: tudo no Supabase, para usar com leads.
 ETAPAS = [
-    ("1", "Entrevista e nicho"),
-    ("2", "Banco de dados e usuário dono"),
-    ("3", "Painel e página pública"),
-    ("4", "WhatsApp (Evolution) e IA"),
-    ("5", "Motor como serviço"),
-    ("6", "Teste guiado"),
-    ("7", "Liberar produção"),
+    ("1", "Sobre o negócio"),
+    ("2", "IA e conversa de teste"),
+    ("3", "WhatsApp"),
+    ("4", "Supabase"),
+    ("5", "Painel e página pública"),
+    ("6", "Motor como serviço"),
+    ("7", "Teste guiado"),
+    ("8", "Liberar produção"),
 ]
+ETAPAS_PARTE_1 = ("1", "2", "3")
 
 
 __all__ = [n for n in dir() if not n.startswith("__")]

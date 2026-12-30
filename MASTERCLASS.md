@@ -18,7 +18,7 @@ Aula de lançamento do Setup 18.
 | Os nichos | Imobiliária, veículos, seguros, saúde e clínicas, serviços e consultoria |
 | Assumir a conversa | O dono entra na conversa e o agente se cala |
 | Anti-no-show | Confirmação, lembrete de 24h e de 2h, aviso ao closer |
-| A instalação em 7 Etapas | A entrevista e o que cada Etapa configura |
+| A instalação em 2 partes | Parte 1: o agente funcionando sem Supabase. Parte 2: Supabase, painel e produção |
 | Modo teste e produção | Como testar sem risco e quando liberar |
 | Agência | Uma pasta e um Supabase por cliente, operados do seu computador |
 | Operação diária | Pausar, ajustar o tom, completar a base de conhecimento |
@@ -26,9 +26,9 @@ Aula de lançamento do Setup 18.
 ## Como acompanhar
 
 1. Assista à demonstração para entender o fluxo completo.
-2. Clone o repositório e digite `INICIAR SETUP` no Claude Code (ver [README](README.md)).
-3. Faça a entrevista da Etapa 1 com calma: ela define o que o agente fala pelo seu negócio.
-4. Teste com um número seu antes de liberar a produção.
+2. Clone o repositório e digite `INICIAR SETUP` no Claude Code ou no Codex (ver [README](README.md)).
+3. Faça a Parte 1 e converse com o agente: primeiro no terminal, depois no seu WhatsApp.
+4. Quando quiser atender leads de verdade, faça a Parte 2 e teste com um número seu antes de liberar a produção.
 
 ## Rodar a demonstração (sem banco)
 

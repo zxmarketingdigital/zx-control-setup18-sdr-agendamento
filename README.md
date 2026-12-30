@@ -19,7 +19,7 @@ Funciona para qualquer negócio que vende em uma conversa: imobiliária, veícul
   - **Pedido de não receber mensagens (`PARAR`):** se o lead já tem call marcada, a call é mantida e o repasse ao closer continua, mas o agente não escreve mais para ele; o dono é avisado de que o lead pediu para sair e ainda tem horário marcado.
 - **Painel com login:** visão geral, funil, conversas, agenda, configuração do agente e fila de envio. Botão para assumir a conversa.
 - **Lembretes e follow-up:** confirmação, lembrete de 24h e 2h, e 3 toques de acompanhamento dentro de um horário comercial.
-- **Seus dados no seu Supabase:** nada fica em servidor de terceiros além dos serviços que você mesmo conecta.
+- **Seus dados com você:** no começo, num arquivo do seu computador; depois, no seu Supabase. Nada fica em servidor de terceiros além dos serviços que você mesmo conecta.
 - **Google Calendar (opcional)** por Apps Script.
 
 ## Como funciona
@@ -28,26 +28,35 @@ Funciona para qualquer negócio que vende em uma conversa: imobiliária, veícul
 Lead no WhatsApp  <->  Evolution API  <->  Motor (Python, no seu computador)
                                               |
                                               v
-                                   Supabase (seu projeto)
+                     Parte 1: arquivo no seu computador
+                     Parte 2: Supabase (seu projeto)
                                               |
                           Painel e página /agendar (Cloudflare Pages)
 ```
 
-O **motor** roda no seu computador e precisa estar ligado para o agente responder. A Etapa 5 instala o motor como serviço para ele ligar junto com o computador.
+O **motor** roda no seu computador e precisa estar ligado para o agente responder. Na Parte 1 você liga o motor num terminal; na Parte 2 ele passa a ligar junto com o computador.
 
 ## Pré-requisitos
 
-- Python 3.10 ou mais recente, Git, Node.js (com `npx`) e Claude Code.
-- Conta no Supabase (plano gratuito serve para começar) e a Supabase CLI instalada (recomendado). Sem ela, o instalador usa `npx` com a versão fixa `supabase@2.90.0` (a testada com este instalador), nunca a última publicada.
-- Conta no Cloudflare (gratuita) e o Wrangler.
-- Uma Evolution API funcionando e um número de WhatsApp dedicado ao atendimento.
-- Chave de API de um provedor de IA: Gemini, OpenAI ou Anthropic.
-- PyYAML (`python3 -m pip install pyyaml`). O instalador avisa se faltar.
+Para a Parte 1 (ver o agente funcionando):
 
-Para conferir tudo de uma vez:
+- Python 3.10 ou mais recente e Git.
+- Claude Code e Codex (basta um dos dois).
+- PyYAML (`python3 -m pip install pyyaml`). O instalador avisa se faltar.
+- Chave de API de um provedor de IA: Gemini, OpenAI ou Anthropic.
+- Uma Evolution API funcionando e um número de WhatsApp dedicado ao atendimento (diferente do seu número pessoal, que vai ser o de teste). Só entram na Etapa 3: antes disso você já conversa com o agente no terminal.
+
+Para a Parte 2 (atender leads de verdade):
+
+- Um projeto NOVO no Supabase (o plano gratuito serve; ele aceita um número limitado de projetos ativos, e dá para pausar um que você não usa).
+- Node.js (com `npx`) e uma conta gratuita no Cloudflare com o Wrangler, para publicar o painel e a página de agendamento.
+- A Supabase CLI é opcional: as tabelas são criadas colando um SQL no painel do Supabase.
+
+Para conferir:
 
 ```bash
-python3 setup/check_prerequisites.py
+python3 setup/check_prerequisites.py --rapido   # só o que a Parte 1 usa
+python3 setup/check_prerequisites.py            # tudo, inclusive a Parte 2
 ```
 
 Em Windows, use `python` no lugar de `python3`.
@@ -58,37 +67,47 @@ Em Windows, use `python` no lugar de `python3`.
 gh repo clone zxmarketingdigital/zx-control-setup18-sdr-agendamento && cd zx-control-setup18-sdr-agendamento && claude
 ```
 
-No Claude Code, digite:
+No Claude Code (ou no Codex, aberto na mesma pasta), digite:
 
 ```text
 INICIAR SETUP
 ```
 
-O comando abre `/sdr-instalar`, mostra o estado e conduz as 7 Etapas na ordem.
+O comando abre `/sdr-instalar` e conduz a instalação em duas partes. Você pode parar depois da Parte 1 e voltar quando quiser.
 
-## As Etapas
+## Parte 1: o agente funcionando (sem Supabase)
 
-1. **Entrevista e nicho:** você responde sobre o negócio, os closers e a agenda.
-2. **Banco de dados e usuário dono:** cria as tabelas no seu Supabase e o seu login. Se já existir uma conta com o seu e-mail, o instalador não a reaproveita em silêncio: exige uma senha nova (`SDR_OWNER_PASSWORD`) e a redefine.
-3. **Painel e página pública:** grava a configuração do agente e publica no Cloudflare Pages.
-4. **WhatsApp e IA:** conecta a Evolution API (QR code) e a chave de IA. Depois da instalação, se o WhatsApp cair ou você quiser trocar de número, reconecte pelo painel, no menu **WhatsApp** (o motor precisa estar ligado).
-5. **Motor como serviço:** liga o motor junto com o computador.
-6. **Teste guiado:** conversa simulada e conversa real com um número de teste.
-7. **Liberar produção:** o agente passa a responder qualquer lead.
+1. **Sobre o negócio:** 4 perguntas (nicho, nome do negócio e o que vende, seu nome e WhatsApp, provedor de IA). Agenda, horários e closer já vêm com um padrão que você ajusta depois. O seu WhatsApp vira o número de teste e o closer.
+2. **IA e conversa de teste:** você cola só a chave de IA num arquivo do seu computador, nunca no chat, e já conversa com o agente no terminal (`python3 -m motor conversa`), sem WhatsApp.
+3. **WhatsApp:** você informa os dados da Evolution, lê o QR code, liga o motor (`python3 -m motor run`) e manda um "oi" do seu WhatsApp para o número do agente.
 
-Para ver em que Etapa você está a qualquer momento:
+Os dados ficam em `data/sdr-local.db`, no seu computador, e o agente responde só os números de teste.
+
+## Parte 2: pronto para leads de verdade
+
+4. **Supabase:** você cria um projeto, cola 3 chaves e um único SQL no SQL Editor. O instalador leva a configuração, as conversas e as calls da Parte 1, confere tudo e só então troca de banco. Se algo falhar no meio, o agente continua funcionando com os dados do seu computador e é só rodar de novo.
+5. **Painel e página pública:** cria o seu login e publica no Cloudflare Pages (ou usa o painel só no seu computador). Se já existir uma conta com o seu e-mail, o instalador não a reaproveita em silêncio: exige uma senha nova (`SDR_OWNER_PASSWORD`) e a redefine. Com o painel pronto, se o WhatsApp cair ou você quiser trocar de número, reconecte pelo menu **WhatsApp** (o motor precisa estar ligado).
+6. **Motor como serviço:** liga o motor junto com o computador.
+7. **Teste guiado:** conversa simulada e conversa real com um número de teste.
+8. **Liberar produção:** o agente passa a responder qualquer lead.
+
+Mais closers, outros horários, a base de conhecimento e o Google Calendar podem ser ajustados a qualquer momento: peça no chat.
+
+Para ver em que Etapa você está:
 
 ```bash
 python3 setup/estado.py status
 ```
 
+**Já começou a instalar numa versão anterior?** Atualize com `git pull` e rode o comando acima: o que já foi feito continua valendo e ele mostra a próxima Etapa.
+
 ## Modo teste e segurança
 
-Até a Etapa 7, o agente **só responde os números de teste** cadastrados. Lead que pede para parar (`PARAR`) não recebe mais mensagem (se tinha call marcada, ela é mantida e você é avisado). Você pode pausar o agente a qualquer momento (`python3 setup/operar.py pausar`) ou assumir uma conversa pelo painel.
+Até você liberar a produção (Etapa 8), o agente **só responde os números de teste** cadastrados. Lead que pede para parar (`PARAR`) não recebe mais mensagem (se tinha call marcada, ela é mantida e você é avisado). Você pode pausar o agente a qualquer momento (`python3 setup/operar.py pausar`) ou assumir uma conversa pelo painel.
 
 **Atualizando um banco que já tem dados:** antes de aplicar migrations novas, o instalador lista o que vai rodar. Se houver operação que apaga dados (`DROP TABLE`, `DROP SCHEMA`, `ALTER TABLE ... DROP [COLUMN]`, `TRUNCATE`, `DELETE` ou `UPDATE` sem `WHERE`, ou com `WHERE` que não olha nenhuma coluna, como `WHERE true`, `WHERE 1=1` ou `WHERE 1 > 0`), ele para; o plano B pelo SQL Editor segue a mesma regra e só lista migrations pendentes; faça backup, leia o SQL e rode de novo com `--confirmar-destrutivo`. A análise também lê comentários e textos do SQL: um `DROP` só dentro de comentário é falso positivo e a mesma flag libera. Se a Supabase CLI disser que o banco já está em dia, nada é aplicado e nada é bloqueado. Os telefones de leads já gravados precisam ter DDI (`+55...`) antes de migrar; se algum não tiver, a migration aborta e lista os ids para você corrigir. Nas chaves do Supabase, o painel e a página pública usam só a `anon`/`publishable`, nunca a `service_role`.
 
-Chaves e senhas ficam apenas no seu computador (`config/config.json`, permissão restrita) e nunca vão para o Git. O painel usa somente a chave pública `anon`; o acesso aos dados exige login.
+Chaves e senhas ficam apenas no seu computador (`config/config.json`, permissão restrita) e nunca vão para o Git. O banco da Parte 1 também fica só no seu computador, na pasta `data/`. O painel usa somente a chave pública `anon`; o acesso aos dados exige login.
 
 ## Nichos
 
@@ -108,6 +127,7 @@ python3 setup/operar.py status
 python3 setup/servico.py status
 python3 setup/servico.py logs
 python3 -m motor check
+python3 -m motor conversa   # conversa de teste, sem WhatsApp
 ```
 
 `uninstall` só diz que removeu depois de conferir que o serviço sumiu (launchd, systemd ou Agendador de Tarefas); se ainda existir, sai com erro e mostra o comando manual.

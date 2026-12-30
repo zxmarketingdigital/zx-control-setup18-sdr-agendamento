@@ -1,4 +1,4 @@
-"""Linha de comando: python -m motor run | once | check | simulate."""
+"""Linha de comando: python -m motor run | once | check | conversa | simulate."""
 
 from __future__ import annotations
 
@@ -20,10 +20,11 @@ def check(ctx) -> bool:
     results = []
     problems = ctx.cfg.problems()
     results.append(_line(not problems, "Configuração", "completa" if not problems else "; ".join(problems)))
+    banco = "Banco local" if ctx.cfg.banco_local else "Supabase"
     try:
-        results.append(_line(True, "Supabase", ctx.db.ping()))
+        results.append(_line(True, banco, ctx.db.ping()))
     except Exception as exc:  # noqa: BLE001
-        results.append(_line(False, "Supabase", str(exc)[:200]))
+        results.append(_line(False, banco, str(exc)[:200]))
     try:
         state = ctx.evo.connection_state()
         results.append(_line(state == "open", "Evolution", f"instância '{ctx.cfg.instance}' no estado '{state}'"
@@ -50,7 +51,10 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("run", help="roda o motor em laço contínuo")
     sub.add_parser("once", help="roda um ciclo completo e sai")
-    sub.add_parser("check", help="confere Supabase, Evolution e IA")
+    sub.add_parser("check", help="confere banco, Evolution e IA")
+    talk = sub.add_parser("conversa", help="conversa de teste com o agente aqui no terminal, sem WhatsApp")
+    talk.add_argument("--text", help="manda uma mensagem e mostra a resposta (a conversa continua na próxima chamada)")
+    talk.add_argument("--recomecar", action="store_true", help="apaga a conversa de teste anterior")
     sim = sub.add_parser("simulate", help="simula uma conversa sem enviar nada pelo WhatsApp")
     sim.add_argument("--phone", required=True, help="telefone do lead no formato +5511999990000")
     sim.add_argument("--text", required=True, help="mensagem que o lead mandou")
@@ -70,10 +74,14 @@ def main(argv: list[str] | None = None) -> int:
     ctx = engine.build_ctx(cfg, log)
     if args.command == "check":
         return 0 if check(ctx) else 1
-    problems = cfg.problems(need_evolution=args.command != "simulate")
+    problems = cfg.problems(need_evolution=args.command not in ("simulate", "conversa"))
     if problems:
         print("❌ Configuração incompleta: " + "; ".join(problems))
         return 2
+    if args.command == "conversa":
+        from . import conversa_teste
+
+        return conversa_teste.run(ctx, args.text, restart=args.recomecar)
     if args.command == "simulate":
         try:
             engine.simulate(ctx, args.phone, args.text)

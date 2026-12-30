@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
-"""Confere o computador antes de instalar o Setup 18: Python, Supabase CLI, Wrangler/npx, Git e PyYAML.
+"""Confere o computador antes de instalar o Setup 18: Python, Git, PyYAML, Node/npx e Wrangler.
+
+Com --rapido confere só o que a Parte 1 usa (Python, Git e PyYAML) e não baixa nada pelo npx:
+Node e Wrangler ficam para a Etapa 5 (painel e página pública).
 
 Sai com código 0 se tudo que é obrigatório está disponível e 1 se falta algo.
 Não altera nada no computador (a instalação do PyYAML é só sugerida).
 """
+import argparse
 import os
 import platform
 import shutil
@@ -37,7 +41,7 @@ def _versao(candidatos):
     return False, "não encontrado ou não respondeu"
 
 
-def verificar():
+def verificar(rapido=False):
     """Devolve a lista de itens obrigatórios que faltam (vazia = ok)."""
     faltando = []
     so = platform.system()
@@ -54,11 +58,11 @@ def verificar():
     itens = [
         ("Git", [("git", "--version")], "instale o Git (git-scm.com) e abra um novo terminal"),
         ("Node/npx", [("node", "--version"), ("npx", "--version")], "instale o Node.js LTS (nodejs.org), que já inclui o npx"),
-        ("Supabase CLI", [("supabase", "--version"), ("npx", "--yes", "supabase", "--version")],
-         "instale a Supabase CLI (supabase.com/docs/guides/cli) ou deixe o npx disponível"),
         ("Wrangler", [("wrangler", "--version"), ("npx", "--yes", "wrangler", "--version")],
          "instale o Wrangler (npm install -g wrangler) ou deixe o npx disponível"),
     ]
+    if rapido:
+        itens = itens[:1]   # só o Git: o resto é da Parte 2 (e o npx baixaria pacotes)
     for nome, candidatos, instrucao in itens:
         ok_, detalhe = _versao(candidatos)
         _linha("ok" if ok_ else "fail", nome, detalhe, instrucao)
@@ -73,30 +77,44 @@ def verificar():
                "rode: %s -m pip install pyyaml" % py_cmd)
         faltando.append("PyYAML")
 
+    if rapido:
+        return faltando   # nada mais importa na Parte 1
+
     # Opcionais (só avisam).
     if (REPO_ROOT / "supabase" / "migrations").is_dir() and any((REPO_ROOT / "supabase" / "migrations").glob("*.sql")):
         _linha("ok", "Migration", "supabase/migrations encontrada")
     else:
         _linha("warn", "Migration", "supabase/migrations/*.sql ausente",
-               "atualize o repositório (git pull) antes da Etapa 2")
+               "atualize o repositório (git pull) antes da Parte 2")
+    if shutil.which("supabase"):
+        _linha("ok", "Supabase CLI", "disponível")
+    else:
+        _linha("warn", "Supabase CLI", "não encontrada (opcional: as tabelas são criadas colando o SQL no painel do Supabase)")
     if CONFIG_PATH.exists():
         _linha("ok", "config.json", "já existe (será mesclado, nunca apagado)")
     else:
-        _linha("warn", "config.json", "ainda não existe (normal antes da Etapa 2)")
+        _linha("warn", "config.json", "ainda não existe (normal antes de colar a chave de IA)")
     if os.environ.get("CLAUDECODE") or shutil.which("claude"):
         _linha("ok", "Claude Code", "disponível")
     return faltando
 
 
-def main():
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    p.add_argument("--rapido", action="store_true", help="só o que a Parte 1 usa (Python, Git e PyYAML)")
+    args = p.parse_args(argv)
     inicio = time.monotonic()
-    print("Pré-requisitos do Setup 18 — Agente SDR de Agendamento (%s)\n" % platform.system())
-    faltando = verificar()
+    print("Pré-requisitos do Setup 18 — Agente SDR de Agendamento (%s)%s\n"
+          % (platform.system(), " — Parte 1" if args.rapido else ""))
+    faltando = verificar(rapido=args.rapido)
     print("\nConferência concluída em %.1fs." % (time.monotonic() - inicio))
     if faltando:
         print("Faltam itens obrigatórios: %s." % ", ".join(faltando))
         return 1
-    print("Tudo pronto para a Etapa 1.")
+    if args.rapido:
+        print("Tudo pronto para a Parte 1. Node e Wrangler só entram na Etapa 5 (painel e página pública).")
+    else:
+        print("Tudo pronto para as duas partes.")
     return 0
 
 

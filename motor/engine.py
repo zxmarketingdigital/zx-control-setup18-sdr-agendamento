@@ -18,6 +18,8 @@ from .config import env_positive
 from .conversa import (NAME_MAX, PAUSE_INBOUND_KEY, _clear_pause_mark, handle_turn, sanitize_lead_text, last_message_is_agent_reply, is_opt_out,
                        warn_opt_out_with_appointment)
 from .db import CLOSER_STAGES, TERMINAL_STAGES, Database
+from .db_local import ARQUIVO as ARQUIVO_LOCAL
+from .db_local import LocalDatabase
 from .evolution import (EvolutionClient, EvolutionError, EvolutionFormatoDesconhecido, is_silent_record, record_media, record_phone, record_text,
                         record_timestamp, record_timestamp_or_none)
 from .outbox import (FINAL_FAILURE_PREFIX, SENT_UNRECORDED_ERROR, Messenger, normalize_text, notify_owner, phone_set, process_outbox, queue_owner_alert,
@@ -54,8 +56,15 @@ def setup_logging(cfg: MotorConfig, console: bool = True) -> logging.Logger:
     return log
 
 
+def open_db(cfg: MotorConfig):
+    """Banco do agente: arquivo neste computador (Parte 1) ou Supabase do aluno (Parte 2)."""
+    if cfg.banco_local:
+        return LocalDatabase(cfg.data_dir / ARQUIVO_LOCAL)
+    return Database(cfg.supabase_url, cfg.service_role_key)
+
+
 def build_ctx(cfg: MotorConfig, log: logging.Logger) -> Ctx:
-    db = Database(cfg.supabase_url, cfg.service_role_key)
+    db = open_db(cfg)
     evo = EvolutionClient(cfg.evolution_url, cfg.evolution_key, cfg.instance)
     ai = AIClient(cfg.ai_provider, cfg.ai_key, cfg.model, log)
     limiter = RateLimiter(cfg.data_dir / "ratelimit.db", max_per_minute=cfg.max_msgs_per_minute)

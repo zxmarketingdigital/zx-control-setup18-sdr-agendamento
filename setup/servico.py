@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Etapa 5: instala o motor do SDR como serviço que liga sozinho com o seu computador.
+"""Etapa 6: instala o motor do SDR como serviço que liga sozinho com o seu computador.
 
 Uso:
   python3 setup/servico.py [--dry-run] install     cria e liga o serviço
@@ -23,7 +23,7 @@ from xml.sax.saxutils import escape
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from _comum import (  # noqa: E402
-    CONFIG_PATH, DATA_DIR, LOG_DIR, REPO_ROOT, _timeout_env, aviso, cfg, erro, gravar_atomico, gravar_json, ler_json, info, load_config, ok, python_cmd,
+    CONFIG_PATH, DATA_DIR, LOG_DIR, REPO_ROOT, _timeout_env, aviso, banco_local, cfg, erro, gravar_atomico, gravar_json, ler_json, info, load_config, ok, python_cmd,
     rodar, salvar_estado, titulo,
 )
 
@@ -687,10 +687,11 @@ def preparar_instalacao(dry_run):
     """Confere o que o motor precisa para ligar. Em simulação só avisa."""
     problemas = []
     if not CONFIG_PATH.exists():
-        problemas.append("config/config.json não existe (faça as Etapas 2 e 4)")
+        problemas.append("config/config.json não existe (faça as Etapas 1 a 3)")
     else:
         config = load_config()
-        for caminho in (("supabase", "url"), ("supabase", "service_role_key"), ("evolution", "api_key"), ("evolution", "instance")):
+        banco = () if banco_local(config) else (("supabase", "url"), ("supabase", "service_role_key"))
+        for caminho in banco + (("evolution", "api_key"), ("evolution", "instance")):
             if not cfg(config, *caminho):
                 problemas.append("config.json sem %s" % ".".join(caminho))
     if not (REPO_ROOT / "motor").is_dir():
